@@ -1,0 +1,2768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Hunt for Red October — Timeline & Map Tracker</title>
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <style>
+    :root {
+      --bg-deep: #070d14;
+      --bg-panel: #0d1722;
+      --bg-card: #132233;
+      --bg-card-hover: #192d44;
+      --accent-sonar: #00e5a0;
+      --accent-sonar-dim: rgba(0, 229, 160, 0.15);
+      --accent-red: #ff3b4e;
+      --accent-red-dim: rgba(255, 59, 78, 0.18);
+      --text-main: #e2ecf5;
+      --text-muted: #849bb3;
+      --border-subtle: #1f334a;
+      --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+      --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      background-color: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      background-color: var(--bg-panel);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 0.75rem 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 1rem;
+      z-index: 1000;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .sonar-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background-color: var(--accent-red);
+      box-shadow: 0 0 10px var(--accent-red);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 59, 78, 0.7); }
+      70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(255, 59, 78, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(255, 59, 78, 0); }
+    }
+
+    h1 {
+      font-size: 1.12rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+
+    .subtitle {
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      color: var(--accent-sonar);
+    }
+
+    .nav-tabs {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: var(--bg-deep);
+      padding: 0.25rem;
+      border-radius: 6px;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      padding: 0.4rem 0.85rem;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--text-main);
+      background: rgba(255, 255, 255, 0.04);
+    }
+
+    .tab-btn.active {
+      background: var(--accent-sonar-dim);
+      border-color: var(--accent-sonar);
+      color: var(--accent-sonar);
+      font-weight: 700;
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      flex-wrap: wrap;
+    }
+
+    .status-badge {
+      font-family: var(--font-mono);
+      font-size: 0.73rem;
+      padding: 0.35rem 0.65rem;
+      border-radius: 4px;
+      background: var(--accent-sonar-dim);
+      color: var(--accent-sonar);
+      border: 1px solid rgba(0, 229, 160, 0.3);
+    }
+
+    button {
+      background-color: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border-subtle);
+      padding: 0.42rem 0.75rem;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    button:hover {
+      background-color: var(--bg-card-hover);
+      border-color: var(--accent-sonar);
+      color: var(--accent-sonar);
+    }
+
+    button.primary {
+      background-color: var(--accent-sonar-dim);
+      border-color: var(--accent-sonar);
+      color: var(--accent-sonar);
+    }
+
+    button.danger {
+      background-color: var(--accent-red-dim);
+      border-color: rgba(255, 59, 78, 0.45);
+      color: #ff8b96;
+    }
+
+    /* Tab Views */
+    .tab-view {
+      flex: 1;
+      overflow: hidden;
+      display: none;
+    }
+
+    /* Split View (Timeline + Map) */
+    #splitView.active {
+      display: grid;
+      grid-template-columns: 450px 1fr;
+      grid-template-rows: auto 1fr;
+      width: 100%;
+      height: 100%;
+    }
+
+    .shared-top-toolbar {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      padding: 0.65rem 1.5rem;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .toolbar-left-filters {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      flex-wrap: wrap;
+    }
+
+    .toolbar-left-filters input {
+      background: var(--bg-deep);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      padding: 0.4rem 0.65rem;
+      border-radius: 4px;
+      font-size: 0.8rem;
+      font-family: var(--font-sans);
+      min-width: 210px;
+    }
+
+    .toolbar-plot-chips {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+      flex: 1;
+    }
+
+    @media (max-width: 900px) {
+      #splitView.active {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 50% 50%;
+      }
+    }
+
+    /* Full-width modes */
+    #splitView.timeline-only {
+      grid-template-columns: 1fr;
+    }
+    #splitView.timeline-only .map-pane {
+      display: none;
+    }
+
+    #splitView.map-only {
+      grid-template-columns: 1fr;
+    }
+    #splitView.map-only .timeline-pane {
+      display: none;
+    }
+
+    /* Left Timeline Pane */
+    .timeline-pane {
+      background-color: var(--bg-panel);
+      border-right: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .filter-bar {
+      padding: 0.7rem 1.25rem;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      background: rgba(7, 13, 20, 0.4);
+    }
+
+    .filter-bar select, .filter-bar input {
+      background: var(--bg-deep);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      padding: 0.4rem 0.6rem;
+      border-radius: 4px;
+      font-size: 0.82rem;
+      font-family: var(--font-sans);
+    }
+
+    .multi-dd {
+      position: relative;
+      min-width: 175px;
+      max-width: 220px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+    }
+
+    .multi-dd-btn {
+      width: 100%;
+      background: var(--bg-deep);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      padding: 0.4rem 0.6rem;
+      border-radius: 4px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.4rem;
+      text-align: left;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .multi-dd-btn.has-selection {
+      border-color: var(--accent-sonar);
+      color: var(--accent-sonar);
+      background: var(--accent-sonar-dim);
+    }
+
+    .multi-dd-menu {
+      display: none;
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      min-width: max-content;
+      width: max-content;
+      max-width: 360px;
+      max-height: 260px;
+      overflow-y: auto;
+      background: var(--bg-panel);
+      border: 1px solid var(--accent-sonar);
+      border-radius: 6px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.7);
+      padding: 0.35rem;
+      z-index: 1200;
+    }
+
+    .multi-dd.open .multi-dd-menu {
+      display: block;
+    }
+
+    .multi-dd-option {
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 0.5rem;
+      padding: 0.36rem 0.55rem;
+      border-radius: 4px;
+      cursor: pointer;
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      white-space: nowrap;
+      text-align: left;
+    }
+
+    .multi-dd-option input[type="checkbox"] {
+      width: 14px;
+      height: 14px;
+      margin: 0;
+      flex: 0 0 14px;
+      accent-color: var(--accent-sonar);
+      cursor: pointer;
+    }
+
+    .multi-dd-option span {
+      white-space: nowrap;
+      text-align: left;
+    }
+
+    .multi-dd-option:hover {
+      background: var(--bg-card-hover);
+    }
+
+    .multi-dd-option.all-opt {
+      border-bottom: 1px solid var(--border-subtle);
+      margin-bottom: 0.25rem;
+      padding-bottom: 0.45rem;
+      color: var(--accent-sonar);
+      font-weight: 700;
+    }
+
+    .filter-bar select {
+      max-width: 155px;
+    }
+
+    .filter-bar input {
+      flex: 1;
+    }
+
+    .plot-legend-bar {
+      padding: 0.5rem 1.25rem;
+      border-bottom: 1px solid var(--border-subtle);
+      background: rgba(7, 13, 20, 0.65);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.45rem;
+      align-items: center;
+    }
+
+    .legend-chip {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .legend-chip:hover {
+      background: var(--bg-card-hover);
+    }
+
+    .legend-chip.active {
+      border-color: var(--accent-sonar);
+      background: var(--accent-sonar-dim);
+      color: #fff;
+      font-weight: 700;
+    }
+
+    .legend-hint {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      margin-left: auto;
+    }
+
+    .legend-swatch {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .timeline-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 1.25rem;
+      scroll-behavior: smooth;
+    }
+
+    .timeline-scroll::-webkit-scrollbar {
+      width: 6px;
+    }
+    .timeline-scroll::-webkit-scrollbar-thumb {
+      background: var(--border-subtle);
+      border-radius: 3px;
+    }
+
+    .chapter-group {
+      margin-bottom: 1.75rem;
+    }
+
+    .chapter-header {
+      position: sticky;
+      top: -1.25rem;
+      background: rgba(13, 23, 34, 0.96);
+      backdrop-filter: blur(6px);
+      padding: 0.6rem 0;
+      margin-bottom: 0.95rem;
+      border-bottom: 1px solid var(--accent-sonar);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      z-index: 10;
+    }
+
+    .chapter-header-left {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .chapter-header-checkbox {
+      width: 15px;
+      height: 15px;
+      accent-color: var(--accent-sonar);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .chapter-title {
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--accent-sonar);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      cursor: pointer;
+    }
+
+    .chapter-count {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-muted);
+    }
+
+    /* Timeline Track Layout */
+    .timeline-track {
+      position: relative;
+      padding-left: 28px;
+    }
+
+    .timeline-track::before {
+      content: "";
+      position: absolute;
+      left: 8px;
+      top: 10px;
+      bottom: 10px;
+      width: 2px;
+      background: var(--border-subtle);
+    }
+
+    .timeline-item {
+      position: relative;
+      margin-bottom: 0.95rem;
+    }
+
+    .timeline-dot {
+      position: absolute;
+      left: -27px;
+      top: 13px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background-color: var(--bg-deep);
+      border: 2.5px solid var(--node-color, var(--accent-sonar));
+      box-shadow: 0 0 7px var(--node-glow, rgba(0, 229, 160, 0.4));
+      z-index: 2;
+      transition: transform 0.2s ease;
+    }
+
+    .timeline-item.active .timeline-dot {
+      background-color: var(--node-color, var(--accent-sonar));
+      transform: scale(1.25);
+    }
+
+    .plot-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-left: 4px solid var(--node-color, var(--accent-sonar));
+      border-radius: 6px;
+      padding: 0.85rem 0.95rem;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .plot-card:hover {
+      background-color: var(--bg-card-hover);
+      transform: translateX(3px);
+    }
+
+    .plot-card.active {
+      background-color: var(--bg-card-hover);
+      border-color: var(--node-color, var(--accent-sonar));
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+    }
+
+    .plot-title {
+      font-size: 0.96rem;
+      font-weight: 600;
+      margin-bottom: 0.4rem;
+      color: #fff;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 0.5rem;
+    }
+
+    .plot-color-tag {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      padding: 0.12rem 0.42rem;
+      border-radius: 3px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--node-color, var(--border-subtle));
+      color: var(--node-color, var(--text-muted));
+      white-space: nowrap;
+    }
+
+    .plot-location {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      margin-bottom: 0.28rem;
+    }
+
+    .plot-coords {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--accent-sonar);
+      opacity: 0.9;
+    }
+
+    .plot-coords.missing {
+      color: #e6a23c;
+    }
+
+    /* Right Map Pane */
+    .map-pane {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      background: #0a1622;
+      overflow: hidden;
+    }
+
+    #map {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      background: #0b1926;
+    }
+
+    .map-controls-bar {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      z-index: 500;
+      display: flex;
+      gap: 0.4rem;
+      align-items: center;
+      background: rgba(13, 23, 34, 0.92);
+      border: 1px solid var(--border-subtle);
+      padding: 0.35rem 0.5rem;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+    }
+
+    .map-controls-bar select, .map-controls-bar input {
+      background: var(--bg-deep);
+      color: var(--text-main);
+      border: 1px solid var(--border-subtle);
+      border-radius: 4px;
+      padding: 0.25rem 0.45rem;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+    }
+
+    .map-plot-filter-bar {
+      position: absolute;
+      top: 52px;
+      right: 12px;
+      max-width: 390px;
+      z-index: 500;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      align-items: center;
+      background: rgba(13, 23, 34, 0.92);
+      border: 1px solid var(--border-subtle);
+      padding: 0.45rem 0.6rem;
+      border-radius: 6px;
+      backdrop-filter: blur(4px);
+    }
+
+    .map-chapter-filter-bar {
+      position: absolute;
+      top: 98px;
+      right: 12px;
+      max-width: 390px;
+      z-index: 500;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      align-items: center;
+      background: rgba(13, 23, 34, 0.92);
+      border: 1px solid var(--border-subtle);
+      padding: 0.45rem 0.6rem;
+      border-radius: 6px;
+      backdrop-filter: blur(4px);
+    }
+
+    .chapter-filter-bar {
+      padding: 0.45rem 1.25rem;
+      border-bottom: 1px solid var(--border-subtle);
+      background: rgba(7, 13, 20, 0.52);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      align-items: center;
+    }
+
+    .chapter-chip {
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
+      padding: 0.18rem 0.52rem;
+      border-radius: 999px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .chapter-chip:hover {
+      background: var(--bg-card-hover);
+    }
+
+    .chapter-chip.active {
+      border-color: var(--accent-sonar);
+      background: var(--accent-sonar-dim);
+      color: #fff;
+      font-weight: 700;
+    }
+
+    .map-plot-filter-label {
+      font-family: var(--font-mono);
+      font-size: 0.67rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-right: 0.15rem;
+    }
+
+    .map-tile-notice {
+      position: absolute;
+      bottom: 20px;
+      left: 16px;
+      max-width: 420px;
+      background: rgba(13, 23, 34, 0.94);
+      border: 1px solid rgba(230, 162, 60, 0.6);
+      color: #f3d19e;
+      padding: 0.55rem 0.8rem;
+      border-radius: 6px;
+      z-index: 500;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      line-height: 1.4;
+      display: none;
+    }
+
+    .map-tile-notice.visible {
+      display: block;
+    }
+
+    .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+      background: var(--bg-panel);
+      color: var(--text-main);
+      border: 1px solid var(--accent-sonar);
+      border-radius: 6px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.65);
+    }
+
+    .popup-chapter {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      color: var(--accent-sonar);
+      text-transform: uppercase;
+      margin-bottom: 0.25rem;
+    }
+
+    .popup-title {
+      font-weight: 700;
+      font-size: 0.95rem;
+      margin-bottom: 0.35rem;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .popup-loc {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-bottom: 0.25rem;
+    }
+
+    .popup-coords {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: #e2ecf5;
+    }
+
+    .tactical-marker {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--bg-deep);
+      border: 2.5px solid var(--marker-color, #00e5a0);
+      color: #fff;
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 11px;
+      border-radius: 50%;
+      box-shadow: 0 0 10px var(--marker-glow, rgba(0, 229, 160, 0.55));
+      transition: all 0.2s ease;
+    }
+
+    .tactical-marker.active {
+      background: var(--marker-color, #ff3b4e);
+      border-color: #fff;
+      color: #050a10;
+      transform: scale(1.28);
+      box-shadow: 0 0 18px var(--marker-color, #ff3b4e);
+      z-index: 999 !important;
+    }
+
+    .map-overlay {
+      position: absolute;
+      bottom: 20px;
+      right: 20px;
+      background: rgba(13, 23, 34, 0.92);
+      border: 1px solid var(--border-subtle);
+      padding: 0.75rem 1rem;
+      border-radius: 6px;
+      z-index: 500;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      backdrop-filter: blur(4px);
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+    }
+
+    .map-overlay label {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      cursor: pointer;
+      color: var(--text-main);
+    }
+
+    /* Editable Table Tab View */
+    #editTableView.active {
+      display: flex;
+      flex-direction: column;
+      padding: 1.25rem 1.5rem;
+      gap: 0.9rem;
+      overflow: hidden;
+      background: var(--bg-deep);
+      width: 100%;
+      height: 100%;
+    }
+
+    .table-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 0.75rem 1rem;
+    }
+
+    .table-toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .table-meta {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      color: var(--text-muted);
+    }
+
+    .feedback-bar {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      padding: 0.5rem 0.9rem;
+      border-radius: 4px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+    }
+
+    .feedback-bar.ok {
+      border-color: rgba(0, 229, 160, 0.45);
+      color: var(--accent-sonar);
+      background: var(--accent-sonar-dim);
+    }
+
+    .table-scroll-wrap {
+      flex: 1;
+      overflow: auto;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+    }
+
+    table.editable-grid {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.84rem;
+    }
+
+    table.editable-grid thead th {
+      position: sticky;
+      top: 0;
+      background: #101d2b;
+      color: var(--accent-sonar);
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      text-align: left;
+      padding: 0.65rem 0.75rem;
+      border-bottom: 1px solid var(--border-subtle);
+      z-index: 5;
+    }
+
+    table.editable-grid tbody tr {
+      border-bottom: 1px solid rgba(31, 51, 74, 0.65);
+    }
+
+    table.editable-grid tbody tr:hover {
+      background: rgba(25, 45, 68, 0.45);
+    }
+
+    table.editable-grid td {
+      padding: 0.35rem 0.45rem;
+      vertical-align: middle;
+    }
+
+    .row-num {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-align: center;
+      width: 44px;
+    }
+
+    .cell-input {
+      width: 100%;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      border: 1px solid var(--border-subtle);
+      border-radius: 4px;
+      padding: 0.42rem 0.55rem;
+      font-family: var(--font-sans);
+      font-size: 0.83rem;
+      outline: none;
+    }
+
+    .cell-input.mono {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+    }
+
+    .cell-input:focus {
+      border-color: var(--accent-sonar);
+      box-shadow: 0 0 0 2px rgba(0, 229, 160, 0.14);
+    }
+
+    .rgb-cell-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+    }
+
+    .rgb-picker-input {
+      width: 28px;
+      height: 26px;
+      padding: 0;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      border-radius: 4px;
+      background: transparent;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .rgb-picker-input::-webkit-color-swatch-wrapper {
+      padding: 1px;
+    }
+
+    .rgb-picker-input::-webkit-color-swatch {
+      border: none;
+      border-radius: 2px;
+    }
+
+    .del-row-btn {
+      padding: 0.35rem 0.55rem;
+      font-size: 0.72rem;
+    }
+
+    /* Horizontal Number-Line Timeline View — Connecting Days, Compact Tiles, Stacked Per Day */
+    #numberLineView.active {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 15%, rgba(0, 229, 160, 0.07), transparent 60%), var(--bg-deep);
+      overflow: hidden;
+    }
+
+    .nl-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      padding: 0.75rem 1.5rem;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .nl-filters {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .nl-filters select, .nl-filters input {
+      background: var(--bg-deep);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      padding: 0.38rem 0.6rem;
+      border-radius: 4px;
+      font-size: 0.8rem;
+      font-family: var(--font-sans);
+    }
+
+    .nl-legend {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      flex-wrap: wrap;
+    }
+
+    .nl-canvas-wrap {
+      flex: 1;
+      overflow: auto;
+      padding: 1.25rem 2rem 2rem;
+      position: relative;
+    }
+
+    .nl-canvas-wrap::-webkit-scrollbar {
+      height: 10px;
+      width: 10px;
+    }
+    .nl-canvas-wrap::-webkit-scrollbar-thumb {
+      background: var(--border-subtle);
+      border-radius: 5px;
+    }
+
+    .nl-board {
+      display: inline-flex;
+      flex-direction: column;
+      min-width: 100%;
+      gap: 0.65rem;
+    }
+
+    .nl-days-header-row {
+      display: flex;
+      align-items: stretch;
+      padding-left: 190px;
+    }
+
+    .nl-day-step-col {
+      flex: 0 0 245px;
+      width: 245px;
+      padding: 0 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+    }
+
+    .nl-day-pill {
+      width: 100%;
+      text-align: center;
+      padding: 0.42rem 0.65rem;
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      background: var(--bg-card);
+      border: 1px solid var(--day-color, var(--accent-sonar));
+      color: var(--day-color, var(--accent-sonar));
+      box-shadow: 0 0 14px rgba(0, 229, 160, 0.12);
+    }
+
+    .nl-day-pill.day-start {
+      background: rgba(0, 229, 160, 0.14);
+      border-width: 2px;
+      color: #fff;
+      box-shadow: 0 0 16px rgba(0, 229, 160, 0.25);
+    }
+
+    .nl-day-subtick {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      color: var(--text-muted);
+      margin-top: 0.25rem;
+    }
+
+    .nl-ruler-row {
+      display: flex;
+      align-items: center;
+      padding-left: 190px;
+      height: 44px;
+      position: relative;
+      margin: 0.15rem 0 0.35rem;
+    }
+
+    .nl-ruler-label {
+      position: sticky;
+      left: 0;
+      width: 190px;
+      margin-left: -190px;
+      flex-shrink: 0;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--accent-sonar);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding-right: 0.75rem;
+      z-index: 4;
+      background: var(--bg-deep);
+      height: 100%;
+      display: flex;
+      align-items: center;
+    }
+
+    .nl-ruler-slot {
+      flex: 0 0 245px;
+      width: 245px;
+      height: 44px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .nl-ruler-bar {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      height: 3px;
+      background: linear-gradient(90deg, var(--accent-sonar), #295273, var(--accent-sonar));
+      z-index: 1;
+    }
+
+    .nl-ruler-ticks {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      height: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 10px;
+      z-index: 1;
+    }
+
+    .nl-ruler-tick {
+      width: 1px;
+      height: 7px;
+      background: rgba(132, 155, 179, 0.38);
+    }
+
+    .nl-ruler-tick.major {
+      height: 13px;
+      width: 2px;
+      background: var(--accent-sonar);
+    }
+
+    .nl-ruler-marker {
+      position: relative;
+      z-index: 2;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      padding: 0.12rem 0.45rem;
+      border-radius: 999px;
+    }
+
+    .nl-plot-lane {
+      display: flex;
+      align-items: stretch;
+      min-height: 124px;
+      background: rgba(13, 23, 34, 0.65);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      position: relative;
+    }
+
+    .nl-lane-header {
+      position: sticky;
+      left: 0;
+      width: 190px;
+      flex-shrink: 0;
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border-subtle);
+      border-left: 4px solid var(--lane-color, var(--accent-sonar));
+      border-radius: 8px 0 0 8px;
+      padding: 0.75rem 0.85rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 0.3rem;
+      z-index: 3;
+    }
+
+    .nl-lane-title {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #fff;
+      line-height: 1.25;
+    }
+
+    .nl-lane-rgb {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      color: var(--lane-color, var(--accent-sonar));
+    }
+
+    .nl-lane-cells {
+      display: flex;
+      align-items: center;
+      position: relative;
+    }
+
+    /* Continuous horizontal connecting line across days in each plot line lane */
+    .nl-lane-guide {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      height: 2.5px;
+      background: var(--lane-color, var(--accent-sonar));
+      opacity: 0.45;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .nl-lane-cell {
+      flex: 0 0 245px;
+      width: 245px;
+      padding: 0.5rem 0.5rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+      position: relative;
+      z-index: 1;
+    }
+
+    .nl-empty-slot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 1px dashed rgba(132, 155, 179, 0.35);
+      opacity: 0.5;
+    }
+
+    .nl-card {
+      width: 100%;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-left: 3.5px solid var(--node-color, var(--accent-sonar));
+      border-radius: 6px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+    }
+
+    .nl-card:hover, .nl-card.active {
+      transform: translateY(-2px);
+      border-color: var(--node-color, var(--accent-sonar));
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55);
+    }
+
+    .nl-card-header {
+      padding: 0.24rem 0.5rem;
+      background: rgba(7, 13, 20, 0.72);
+      border-bottom: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 700;
+      color: var(--node-color, var(--accent-sonar));
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.25rem;
+    }
+
+    .nl-card-body {
+      padding: 0.4rem 0.5rem;
+      font-size: 0.73rem;
+      line-height: 1.28;
+      color: var(--text-main);
+    }
+
+    .nl-card-loc {
+      color: var(--text-muted);
+      font-size: 0.69rem;
+      margin-bottom: 0.12rem;
+    }
+
+    .nl-card-coord {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      color: var(--accent-sonar);
+    }
+
+    .nl-empty {
+      margin: 2rem auto;
+      padding: 1.25rem 1.5rem;
+      background: var(--bg-panel);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="brand">
+      <div class="sonar-dot"></div>
+      <div>
+        <h1>The Hunt for Red October</h1>
+        <div class="subtitle">TIMELINE, MAP &amp; EDITABLE TABLE TRACKER</div>
+      </div>
+    </div>
+
+    <div class="nav-tabs" role="tablist">
+      <button id="tabSplitBtn" class="tab-btn active" role="tab" aria-selected="true">🗺 Timeline + Map</button>
+      <button id="tabTimelineBtn" class="tab-btn" role="tab" aria-selected="false">⏱ Timeline View</button>
+      <button id="tabTableBtn" class="tab-btn" role="tab" aria-selected="false">✏️ Edit Table</button>
+    </div>
+
+    <div class="controls">
+      <div id="syncStatus" class="status-badge">Ready</div>
+      <button id="fitBoundsBtn" title="Zoom map to show all plotted points">⌖ Fit Map</button>
+    </div>
+  </header>
+
+  <!-- TIMELINE & MAP VIEW -->
+  <main id="splitView" class="tab-view active">
+    <div class="shared-top-toolbar">
+      <div class="toolbar-left-filters">
+        <div id="chapterFilter" class="multi-dd" data-role="chapter-multi-dd"></div>
+        <input type="text" id="searchInput" placeholder="Filter plot lines, days, or locations..." />
+      </div>
+      <div class="toolbar-plot-chips" id="plotLegendBar"></div>
+    </div>
+    <section class="timeline-pane">
+      <div class="timeline-scroll" id="timelineContainer"></div>
+    </section>
+
+    <section class="map-pane">
+      <div id="map"></div>
+      <div class="map-controls-bar">
+        <label for="tileSourceSelect">Basemap:</label>
+        <select id="tileSourceSelect">
+          <option value="carto_voyager">CartoDB Voyager</option>
+          <option value="carto_dark">CartoDB Dark Matter</option>
+          <option value="esri_ocean" selected>Esri Ocean Basemap</option>
+          <option value="osm_standard">OpenStreetMap Standard</option>
+        </select>
+        <input type="text" id="cartoApiKeyInput" value="cb1_5dwz_1_7449b434a25b5f1b8aa07a5f" placeholder="CARTO API key" style="width:215px;" />
+      </div>
+      <div id="mapTileNotice" class="map-tile-notice">
+        External tile servers could not be loaded in this environment (network/firewall blocked or 403). Plot markers, plot lines, and graticule grid remain active on the map canvas.
+      </div>
+      <div class="map-overlay">
+        <label>
+          <input type="checkbox" id="togglePlotLines" checked />
+          Draw Colored Plot Lines on Map
+        </label>
+        <label>
+          <input type="checkbox" id="toggleChronoLine" />
+          Connect All Events Chronologically
+        </label>
+      </div>
+    </section>
+  </main>
+
+  <!-- NUMBER LINE TIMELINE VIEW -->
+  <section id="numberLineView" class="tab-view">
+    <div class="shared-top-toolbar">
+      <div class="toolbar-left-filters">
+        <div id="nlChapterFilter" class="multi-dd" data-role="chapter-multi-dd"></div>
+        <input type="text" id="nlSearchInput" placeholder="Filter plot lines, days, or locations..." />
+      </div>
+      <div class="toolbar-plot-chips" id="nlLegendBar"></div>
+    </div>
+    <div class="nl-canvas-wrap" id="nlCanvasWrap">
+      <div class="nl-board" id="nlBoard"></div>
+    </div>
+  </section>
+
+  <!-- EDITABLE TABLE TAB VIEW -->
+  <section id="editTableView" class="tab-view">
+    <div class="table-toolbar">
+      <div class="table-toolbar-group">
+        <button id="applyTableBtn" class="primary">▶ Update Timeline &amp; Map</button>
+        <button id="addRowBtn">+ Add Row</button>
+        <button id="createNextDayBtn">+ Create Next Day</button>
+        <button id="resetRowsBtn" class="danger">↺ Reset Starter Rows</button>
+      </div>
+      <div class="table-toolbar-group">
+        <label for="tableSortMode" class="table-meta">Sort:</label>
+        <select id="tableSortMode" style="background:var(--bg-deep);color:var(--text-main);border:1px solid var(--border-subtle);border-radius:4px;padding:0.38rem 0.55rem;font-family:var(--font-mono);font-size:0.75rem;">
+          <option value="chapter_plot">Chapter + Plot Line (Chapter → Plot Line)</option>
+          <option value="plot_chapter">Plot Line + Chapter (Plot Line → Chapter)</option>
+          <option value="chapter">Chapter Only</option>
+          <option value="plot">Plot Line Only</option>
+        </select>
+        <button id="tableSortDirBtn" data-dir="asc" title="Toggle ascending/descending">▲ Asc</button>
+        <button id="sortTableBtn" class="primary">⇅ Sort Rows</button>
+      </div>
+      <div class="table-meta" id="tableRowCount">0 rows</div>
+    </div>
+
+    <div id="tableFeedback" class="feedback-bar">
+      Edit any cell directly in the table, add or remove rows, and click <strong>Update Timeline &amp; Map</strong> to rebuild the timeline and map.
+    </div>
+
+    <div class="table-scroll-wrap">
+      <table class="editable-grid">
+        <thead>
+          <tr>
+            <th style="width:44px; text-align:center;">#</th>
+            <th style="width:16%;">Chapter</th>
+            <th style="width:22%;">Plot Line</th>
+            <th style="width:26%;">Location</th>
+            <th style="width:17%;">cordinates</th>
+            <th style="width:14%;">color RGB</th>
+            <th style="width:52px; text-align:center;">Del</th>
+          </tr>
+        </thead>
+        <tbody id="editableTableBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <script>
+    const STORAGE_ROWS_KEY = "hfro_table_rows_v5";
+    const STORAGE_CARTO_KEY = "hfro_carto_api_key_v2";
+    const DEFAULT_CARTO_KEY = "cb1_5dwz_1_7449b434a25b5f1b8aa07a5f";
+
+    const DEFAULT_ROWS = [
+      {
+        Chapter: "Day one",
+        "Plot Line": "The Red October",
+        Location: "Northern Fleet submarine base at Polyarnyy",
+        cordinates: "69°12′N 33°28′E",
+        "color RGB": "235, 64, 52"
+      },
+      {
+        Chapter: "Day one",
+        "Plot Line": "Ramius Letter to Command",
+        Location: "Northern Fleet submarine base at Polyarnyy",
+        cordinates: "69°12′N 33°28′E",
+        "color RGB": "255, 225, 117"
+      },
+      {
+        Chapter: "Day two",
+        "Plot Line": "The Red October",
+        Location: "Barents Sea / Norwegian Sea transit",
+        cordinates: "67°30′N 08°00′E",
+        "color RGB": "235, 64, 52"
+      },
+      {
+        Chapter: "Day two",
+        "Plot Line": "CIA & Royal Navy Tracking",
+        Location: "GCHQ / North Atlantic ASW patrol",
+        cordinates: "58°50′N 06°10′W",
+        "color RGB": "0, 229, 160"
+      }
+    ];
+
+    const TILE_PROVIDERS = {
+      carto_voyager: {
+        url: "https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",
+        options: {
+          maxZoom: 19,
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+        }
+      },
+      carto_dark: {
+        url: "https://basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
+        options: {
+          maxZoom: 19,
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
+        }
+      },
+      esri_ocean: {
+        url: "https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}",
+        options: {
+          maxZoom: 16,
+          attribution: "Tiles &copy; Esri"
+        }
+      },
+      osm_standard: {
+        url: "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+        options: {
+          maxZoom: 19,
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }
+      }
+    };
+
+    let tableRows = [];
+    let allPlotItems = [];
+    let activeItemId = null;
+    // Empty Set = All plot lines enabled; non-empty Set = only selected plot lines shown
+    let selectedPlotLines = new Set();
+    // Empty Set = All chapters enabled; non-empty Set = only selected chapters shown
+    let selectedChapters = new Set();
+    let markersById = {};
+    let mapLinesLayer = null;
+    let activeTileLayer = null;
+    let tileLoadCount = 0;
+    let tileErrorCount = 0;
+
+    // Initialize Leaflet Map
+    const map = L.map("map", {
+      center: [64.0, 5.0],
+      zoom: 4,
+      zoomControl: true
+    });
+
+    // Tactical lat/long grid layer so map coordinates always have reference lines even offline/blocked
+    const graticuleLayer = L.layerGroup().addTo(map);
+    function drawGraticule() {
+      graticuleLayer.clearLayers();
+      for (let lat = -80; lat <= 80; lat += 10) {
+        L.polyline([[lat, -180], [lat, 180]], {
+          color: "#1f3c58",
+          weight: lat === 0 ? 1.5 : 0.8,
+          opacity: 0.45,
+          interactive: false
+        }).addTo(graticuleLayer);
+      }
+      for (let lng = -180; lng <= 180; lng += 15) {
+        L.polyline([[-85, lng], [85, lng]], {
+          color: "#1f3c58",
+          weight: lng === 0 ? 1.5 : 0.8,
+          opacity: 0.45,
+          interactive: false
+        }).addTo(graticuleLayer);
+      }
+    }
+    drawGraticule();
+
+    function applyTileProvider(providerKey) {
+      const provider = TILE_PROVIDERS[providerKey] || TILE_PROVIDERS.carto_voyager;
+      const apiKeyInput = document.getElementById("cartoApiKeyInput");
+      const apiKey = apiKeyInput ? apiKeyInput.value.trim() : DEFAULT_CARTO_KEY;
+
+      if (activeTileLayer) {
+        map.removeLayer(activeTileLayer);
+      }
+      tileLoadCount = 0;
+      tileErrorCount = 0;
+      document.getElementById("mapTileNotice").classList.remove("visible");
+
+      let finalUrl = provider.url;
+      if ((providerKey === "carto_dark" || providerKey === "carto_voyager") && apiKey) {
+        finalUrl += (finalUrl.includes("?") ? "&" : "?") + "key=" + encodeURIComponent(apiKey);
+      }
+
+      activeTileLayer = L.tileLayer(finalUrl, provider.options);
+      activeTileLayer.on("tileload", () => {
+        tileLoadCount += 1;
+        if (tileLoadCount > 0) {
+          document.getElementById("mapTileNotice").classList.remove("visible");
+        }
+      });
+      activeTileLayer.on("tileerror", () => {
+        tileErrorCount += 1;
+        if (tileLoadCount === 0 && tileErrorCount >= 3) {
+          document.getElementById("mapTileNotice").classList.add("visible");
+        }
+      });
+      activeTileLayer.addTo(map);
+      setTimeout(() => map.invalidateSize(), 60);
+    }
+
+    mapLinesLayer = L.layerGroup().addTo(map);
+    const markersLayer = L.layerGroup().addTo(map);
+
+    function setMode(mode) {
+      const splitView = document.getElementById("splitView");
+      const numberLineView = document.getElementById("numberLineView");
+      const editTableView = document.getElementById("editTableView");
+
+      document.getElementById("tabSplitBtn").classList.toggle("active", mode === "split");
+      document.getElementById("tabTimelineBtn").classList.toggle("active", mode === "timeline");
+      document.getElementById("tabTableBtn").classList.toggle("active", mode === "table");
+
+      splitView.classList.remove("active", "timeline-only", "map-only");
+      numberLineView.classList.remove("active");
+      editTableView.classList.remove("active");
+
+      if (mode === "timeline") {
+        numberLineView.classList.add("active");
+        renderNumberLine();
+        return;
+      }
+
+      if (mode === "table") {
+        editTableView.classList.add("active");
+        renderEditableTable();
+        return;
+      }
+
+      splitView.classList.add("active");
+
+      if (mode === "split") {
+        map.invalidateSize();
+        setTimeout(() => map.invalidateSize(), 80);
+        setTimeout(() => map.invalidateSize(), 250);
+      }
+    }
+
+    function parseRgbColor(rgbStr, fallbackSeed = "") {
+      if (rgbStr && typeof rgbStr === "string") {
+        const clean = rgbStr.trim();
+        const nums = clean.match(/(\d{1,3})\s*[,;\s]\s*(\d{1,3})\s*[,;\s]\s*(\d{1,3})/);
+        if (nums) {
+          const r = Math.min(255, Math.max(0, parseInt(nums[1], 10)));
+          const g = Math.min(255, Math.max(0, parseInt(nums[2], 10)));
+          const b = Math.min(255, Math.max(0, parseInt(nums[3], 10)));
+          return {
+            css: `rgb(${r}, ${g}, ${b})`,
+            glow: `rgba(${r}, ${g}, ${b}, 0.5)`,
+            raw: `${r}, ${g}, ${b}`
+          };
+        }
+        if (/^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6})$/.test(clean)) {
+          return { css: clean, glow: clean, raw: clean };
+        }
+      }
+
+      let hash = 0;
+      for (let i = 0; i < fallbackSeed.length; i++) {
+        hash = fallbackSeed.charCodeAt(i) + ((hash << 5) - hash);
+      }
+      const hue = Math.abs(hash) % 360;
+      return {
+        css: `hsl(${hue}, 82%, 60%)`,
+        glow: `hsla(${hue}, 82%, 60%, 0.45)`,
+        raw: "Auto"
+      };
+    }
+
+    function parseCoordinates(coordStr) {
+      if (!coordStr || typeof coordStr !== "string") return null;
+      const clean = coordStr.trim();
+      if (!clean) return null;
+
+      const decMatch = clean.match(/^([+-]?\d+(?:\.\d+)?)\s*[,;\s]\s*([+-]?\d+(?:\.\d+)?)$/);
+      if (decMatch) {
+        const lat = parseFloat(decMatch[1]);
+        const lng = parseFloat(decMatch[2]);
+        if (!isNaN(lat) && !isNaN(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+          return { lat, lng };
+        }
+      }
+
+      const partRegex = /(\d+(?:\.\d+)?)\s*[°º]?\s*(?:(\d+(?:\.\d+)?)\s*[′'’]?\s*)?(?:(\d+(?:\.\d+)?)\s*[″"”]?\s*)?([NSEW])/gi;
+      const matches = [...clean.matchAll(partRegex)];
+      if (matches.length >= 2) {
+        let lat = null;
+        let lng = null;
+        for (const m of matches) {
+          const deg = parseFloat(m[1]) || 0;
+          const min = parseFloat(m[2]) || 0;
+          const sec = parseFloat(m[3]) || 0;
+          const dir = m[4].toUpperCase();
+          let val = deg + min / 60 + sec / 3600;
+          if (dir === "S" || dir === "W") val = -val;
+          if (dir === "N" || dir === "S") lat = val;
+          if (dir === "E" || dir === "W") lng = val;
+        }
+        if (lat !== null && lng !== null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+          return { lat, lng };
+        }
+      }
+
+      return null;
+    }
+
+    function updateStatus(text) {
+      document.getElementById("syncStatus").textContent = text;
+    }
+
+    function setTableFeedback(message, isOk = false) {
+      const el = document.getElementById("tableFeedback");
+      el.textContent = message;
+      el.className = "feedback-bar" + (isOk ? " ok" : "");
+    }
+
+    function rgbToHex(rgbStr, fallbackSeed = "") {
+      const parsed = parseRgbColor(rgbStr, fallbackSeed);
+      const match = parsed.css.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/);
+      if (match) {
+        const toHex = (n) => Number(n).toString(16).padStart(2, "0");
+        return `#${toHex(match[1])}${toHex(match[2])}${toHex(match[3])}`;
+      }
+      if (/^#[0-9A-Fa-f]{6}$/.test(parsed.css)) {
+        return parsed.css.toLowerCase();
+      }
+      return "#00e5a0";
+    }
+
+    function hexToRgbString(hexStr) {
+      const clean = (hexStr || "").trim().replace(/^#/, "");
+      if (!/^[0-9A-Fa-f]{6}$/.test(clean)) return "0, 229, 160";
+      const r = parseInt(clean.slice(0, 2), 16);
+      const g = parseInt(clean.slice(2, 4), 16);
+      const b = parseInt(clean.slice(4, 6), 16);
+      return `${r}, ${g}, ${b}`;
+    }
+
+    function parseDayNumber(chapterStr, fallbackDayIndex = 1) {
+      const text = (chapterStr || "").trim();
+      if (!text) return fallbackDayIndex;
+
+      const digitMatch = text.match(/\bday\s*(\d+)\b/i);
+      if (digitMatch) {
+        const num = parseInt(digitMatch[1], 10);
+        if (!isNaN(num) && num > 0) return num;
+      }
+
+      const numberWords = {
+        one: 1, two: 2, three: 3, four: 4, five: 5,
+        six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+        eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15,
+        sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20
+      };
+      const wordMatch = text.match(/\bday\s+(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\b/i);
+      if (wordMatch) {
+        return numberWords[wordMatch[1].toLowerCase()] || fallbackDayIndex;
+      }
+
+      return fallbackDayIndex;
+    }
+
+    function getNextDayName(chapters) {
+      const numberWords = {
+        one: 1, two: 2, three: 3, four: 4, five: 5,
+        six: 6, seven: 7, eight: 8, nine: 9, ten: 10,
+        eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15
+      };
+      const wordByNumber = Object.fromEntries(
+        Object.entries(numberWords).map(([k, v]) => [v, k])
+      );
+
+      let maxNum = 0;
+      let usedWordStyle = false;
+      let prefixText = "Day ";
+
+      chapters.forEach((ch) => {
+        const trimmed = (ch || "").trim();
+        if (!trimmed) return;
+        const digitMatch = trimmed.match(/^(.*?\bday\s*)(\d+)\b(.*)$/i);
+        if (digitMatch) {
+          const n = parseInt(digitMatch[2], 10);
+          if (n >= maxNum) {
+            maxNum = n;
+            usedWordStyle = false;
+            prefixText = digitMatch[1];
+          }
+          return;
+        }
+        const wordMatch = trimmed.match(/^(.*?\bday\s+)(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen)\b(.*)$/i);
+        if (wordMatch) {
+          const n = numberWords[wordMatch[2].toLowerCase()];
+          if (n >= maxNum) {
+            maxNum = n;
+            usedWordStyle = true;
+            prefixText = wordMatch[1];
+          }
+        }
+      });
+
+      if (maxNum > 0) {
+        const nextNum = maxNum + 1;
+        if (usedWordStyle && wordByNumber[nextNum]) {
+          const nextWord = wordByNumber[nextNum];
+          const formattedWord = /^[A-Z]/.test(prefixText.trim())
+            ? nextWord.charAt(0).toUpperCase() + nextWord.slice(1)
+            : nextWord;
+          return `${prefixText}${formattedWord}`;
+        }
+        return `${prefixText}${nextNum}`;
+      }
+
+      const distinctChapters = chapters.map(c => (c || "").trim()).filter(Boolean);
+      return `Day ${distinctChapters.length + 1}`;
+    }
+
+    function createNextDayRows() {
+      const nonEmptyRows = tableRows.filter(
+        r => (r.Chapter || "").trim() || (r["Plot Line"] || "").trim() || (r.Location || "").trim() || (r.cordinates || "").trim()
+      );
+      if (nonEmptyRows.length === 0) {
+        setTableFeedback("No existing rows to copy into a next day.", false);
+        return;
+      }
+
+      const chaptersInOrder = [];
+      nonEmptyRows.forEach(r => {
+        const ch = (r.Chapter || "").trim();
+        if (ch && !chaptersInOrder.includes(ch)) {
+          chaptersInOrder.push(ch);
+        }
+      });
+
+      const lastChapter = chaptersInOrder[chaptersInOrder.length - 1] || "Day one";
+      const sourceRows = nonEmptyRows.filter(r => (r.Chapter || "").trim() === lastChapter);
+      const nextChapterName = getNextDayName(chaptersInOrder);
+
+      const clonedRows = sourceRows.map(r => ({
+        Chapter: nextChapterName,
+        "Plot Line": r["Plot Line"] || "",
+        Location: r.Location || "",
+        cordinates: r.cordinates || "",
+        "color RGB": r["color RGB"] || ""
+      }));
+
+      tableRows = [...tableRows, ...clonedRows];
+      localStorage.setItem(STORAGE_ROWS_KEY, JSON.stringify(tableRows));
+      renderEditableTable();
+      processRows(tableRows);
+      updateStatus(`${allPlotItems.length} nodes active`);
+      setTableFeedback(
+        `Added ${clonedRows.length} row${clonedRows.length === 1 ? "" : "s"} for "${nextChapterName}" copied from "${lastChapter}".`,
+        true
+      );
+    }
+
+    function renderEditableTable() {
+      const tbody = document.getElementById("editableTableBody");
+      tbody.innerHTML = "";
+
+      tableRows.forEach((row, idx) => {
+        const tr = document.createElement("tr");
+        const hexColor = rgbToHex(row["color RGB"], row["Plot Line"] || `row-${idx}`);
+
+        tr.innerHTML = `
+          <td class="row-num">${idx + 1}</td>
+          <td><input class="cell-input" data-idx="${idx}" data-field="Chapter" value="${escapeAttr(row.Chapter)}" placeholder="Day one" /></td>
+          <td><input class="cell-input" data-idx="${idx}" data-field="Plot Line" value="${escapeAttr(row["Plot Line"])}" placeholder="Plot Line" /></td>
+          <td><input class="cell-input" data-idx="${idx}" data-field="Location" value="${escapeAttr(row.Location)}" placeholder="Location name" /></td>
+          <td><input class="cell-input mono" data-idx="${idx}" data-field="cordinates" value="${escapeAttr(row.cordinates)}" placeholder="69°12′N 33°28′E" /></td>
+          <td>
+            <div class="rgb-cell-wrap">
+              <input type="color" class="rgb-picker-input" id="rgb-picker-${idx}" data-idx="${idx}" value="${escapeAttr(hexColor)}" title="Pick color" />
+              <input class="cell-input mono" id="rgb-text-${idx}" data-idx="${idx}" data-field="color RGB" value="${escapeAttr(row["color RGB"])}" placeholder="235, 64, 52" />
+            </div>
+          </td>
+          <td style="text-align:center;">
+            <button class="del-row-btn" data-del="${idx}" title="Delete row">✕</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      tbody.querySelectorAll(".cell-input").forEach(input => {
+        input.addEventListener("input", (e) => {
+          const idx = parseInt(e.target.getAttribute("data-idx"), 10);
+          const field = e.target.getAttribute("data-field");
+          tableRows[idx][field] = e.target.value;
+
+          if (field === "color RGB") {
+            const picker = document.getElementById(`rgb-picker-${idx}`);
+            if (picker) {
+              picker.value = rgbToHex(e.target.value, tableRows[idx]["Plot Line"] || `row-${idx}`);
+            }
+          }
+          localStorage.setItem(STORAGE_ROWS_KEY, JSON.stringify(tableRows));
+        });
+      });
+
+      tbody.querySelectorAll(".rgb-picker-input").forEach(picker => {
+        picker.addEventListener("input", (e) => {
+          const idx = parseInt(e.target.getAttribute("data-idx"), 10);
+          const rgbStr = hexToRgbString(e.target.value);
+          tableRows[idx]["color RGB"] = rgbStr;
+          const textInput = document.getElementById(`rgb-text-${idx}`);
+          if (textInput) {
+            textInput.value = rgbStr;
+          }
+          localStorage.setItem(STORAGE_ROWS_KEY, JSON.stringify(tableRows));
+        });
+      });
+
+      tbody.querySelectorAll(".del-row-btn").forEach(btn => {
+        btn.addEventListener("click", (e) => {
+          const idx = parseInt(e.target.getAttribute("data-del"), 10);
+          tableRows.splice(idx, 1);
+          localStorage.setItem(STORAGE_ROWS_KEY, JSON.stringify(tableRows));
+          renderEditableTable();
+        });
+      });
+
+      document.getElementById("tableRowCount").textContent = `${tableRows.length} row${tableRows.length === 1 ? "" : "s"}`;
+    }
+
+    function applyTableToVisuals(goToSplit = true) {
+      const cleaned = tableRows.filter(
+        r => r.Chapter.trim() || r["Plot Line"].trim() || r.Location.trim() || r.cordinates.trim()
+      );
+      tableRows = cleaned.length > 0 ? cleaned : [{ Chapter: "", "Plot Line": "", Location: "", cordinates: "", "color RGB": "" }];
+      localStorage.setItem(STORAGE_ROWS_KEY, JSON.stringify(tableRows));
+
+      processRows(tableRows);
+      updateStatus(`${allPlotItems.length} nodes active`);
+      setTableFeedback(`Updated timeline and map with ${allPlotItems.length} plot entries.`, true);
+
+      if (goToSplit) {
+        setMode("split");
+      }
+    }
+
+    function togglePlotLineSelection(name) {
+      if (selectedPlotLines.has(name)) {
+        selectedPlotLines.delete(name);
+      } else {
+        selectedPlotLines.add(name);
+      }
+      populateFilters();
+      renderTimelineAndMap(true);
+      if (document.getElementById("numberLineView").classList.contains("active")) {
+        renderNumberLine();
+      }
+    }
+
+    function clearPlotLineSelection() {
+      selectedPlotLines.clear();
+      populateFilters();
+      renderTimelineAndMap(true);
+      if (document.getElementById("numberLineView").classList.contains("active")) {
+        renderNumberLine();
+      }
+    }
+
+    function matchesPlotLineFilter(plotLineName) {
+      if (selectedPlotLines.size === 0) return true;
+      return selectedPlotLines.has(plotLineName || "Untitled Plot Line");
+    }
+
+    function toggleChapterSelection(chapterName) {
+      if (selectedChapters.has(chapterName)) {
+        selectedChapters.delete(chapterName);
+      } else {
+        selectedChapters.add(chapterName);
+      }
+      populateFilters();
+      renderTimelineAndMap(true);
+      if (document.getElementById("numberLineView").classList.contains("active")) {
+        renderNumberLine();
+      }
+    }
+
+    function clearChapterSelection() {
+      selectedChapters.clear();
+      populateFilters();
+      renderTimelineAndMap(true);
+      if (document.getElementById("numberLineView").classList.contains("active")) {
+        renderNumberLine();
+      }
+    }
+
+    function matchesChapterFilter(chapterName) {
+      if (selectedChapters.size === 0) return true;
+      return selectedChapters.has(chapterName || "Unspecified Chapter");
+    }
+
+    // Number each marker according to its Day so markers match the day rather than appearance order
+    function processRows(rows) {
+      const plotLineColorCache = {};
+      const chapterOrderMap = new Map();
+
+      const normalized = rows.map((row, idx) => {
+        const chapter = (row.Chapter ?? "").trim() || "Unspecified Chapter";
+        const plotLine = (row["Plot Line"] ?? "").trim();
+        const location = (row.Location ?? "").trim();
+        const rawCoords = (row.cordinates ?? "").trim();
+        const rawRgb = (row["color RGB"] ?? "").trim();
+
+        if (!plotLine && !location && chapter === "Unspecified Chapter") {
+          return null;
+        }
+
+        const chapterKey = chapter.toLowerCase();
+        if (!chapterOrderMap.has(chapterKey)) {
+          chapterOrderMap.set(chapterKey, chapterOrderMap.size + 1);
+        }
+        const dayNumber = parseDayNumber(chapter, chapterOrderMap.get(chapterKey));
+
+        const plotKey = (plotLine || "Untitled Plot Line").toLowerCase();
+        if (plotLine && rawRgb) {
+          plotLineColorCache[plotKey] = rawRgb;
+        }
+        const effectiveRgb = rawRgb || plotLineColorCache[plotKey] || "";
+        const color = parseRgbColor(effectiveRgb, plotLine || `row-${idx}`);
+        const parsedCoords = parseCoordinates(rawCoords);
+
+        return {
+          id: `plot-${idx}`,
+          rowNumber: idx + 1,
+          plotSeqNumber: dayNumber,
+          dayNumber,
+          chapter,
+          plotLine,
+          location,
+          rawCoords,
+          coords: parsedCoords,
+          color
+        };
+      }).filter(Boolean);
+
+      const wasEmpty = allPlotItems.length === 0;
+      allPlotItems = normalized;
+
+      const availablePlotNames = new Set(allPlotItems.map(i => i.plotLine || "Untitled Plot Line"));
+      [...selectedPlotLines].forEach(name => {
+        if (!availablePlotNames.has(name)) {
+          selectedPlotLines.delete(name);
+        }
+      });
+
+      const availableChapterNames = new Set(allPlotItems.map(i => i.chapter || "Unspecified Chapter"));
+      [...selectedChapters].forEach(chName => {
+        if (!availableChapterNames.has(chName)) {
+          selectedChapters.delete(chName);
+        }
+      });
+
+      populateFilters();
+      renderTimelineAndMap(wasEmpty);
+      if (document.getElementById("numberLineView").classList.contains("active")) {
+        renderNumberLine();
+      }
+    }
+
+    function buildPlotLineChips(targetContainer, plotMap) {
+      targetContainer.innerHTML = "";
+
+      const allChip = document.createElement("div");
+      allChip.className = "legend-chip" + (selectedPlotLines.size === 0 ? " active" : "");
+      allChip.textContent = "All Plot Lines";
+      allChip.title = "Show all plot lines";
+      allChip.onclick = () => clearPlotLineSelection();
+      targetContainer.appendChild(allChip);
+
+      plotMap.forEach((cssColor, name) => {
+        const isSelected = selectedPlotLines.has(name);
+        const chip = document.createElement("div");
+        chip.className = "legend-chip" + (isSelected ? " active" : "");
+        chip.title = isSelected ? `Click to remove "${name}" from multi-select` : `Click to add "${name}" to multi-select`;
+        chip.innerHTML = `<span class="legend-swatch" style="background:${cssColor}; box-shadow:0 0 6px ${cssColor};"></span>${isSelected ? "✓ " : ""}${escapeHtml(name)}`;
+        chip.onclick = () => togglePlotLineSelection(name);
+        targetContainer.appendChild(chip);
+      });
+    }
+
+    function renderChapterMultiDropdown(container, chapters, placeholderAll) {
+      if (!container) return;
+      const wasOpen = container.classList.contains("open");
+      const labelText = selectedChapters.size === 0
+        ? `${placeholderAll} (${chapters.length})`
+        : selectedChapters.size === 1
+          ? [...selectedChapters][0]
+          : `${selectedChapters.size} Chapters Selected`;
+
+      container.innerHTML = "";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "multi-dd-btn" + (selectedChapters.size > 0 ? " has-selection" : "");
+      btn.innerHTML = `<span>${escapeHtml(labelText)}</span><span>▾</span>`;
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const isOpen = container.classList.contains("open");
+        document.querySelectorAll(".multi-dd.open").forEach(dd => dd.classList.remove("open"));
+        if (!isOpen) container.classList.add("open");
+      });
+
+      const menu = document.createElement("div");
+      menu.className = "multi-dd-menu";
+      menu.addEventListener("click", (e) => e.stopPropagation());
+
+      const allRow = document.createElement("label");
+      allRow.className = "multi-dd-option all-opt";
+      allRow.innerHTML = `<input type="checkbox" ${selectedChapters.size === 0 ? "checked" : ""} /><span>All Chapters (${chapters.length})</span>`;
+      allRow.querySelector("input").addEventListener("change", () => {
+        clearChapterSelection();
+      });
+      menu.appendChild(allRow);
+
+      chapters.forEach(ch => {
+        const checked = selectedChapters.has(ch);
+        const row = document.createElement("label");
+        row.className = "multi-dd-option";
+        row.innerHTML = `<input type="checkbox" ${checked ? "checked" : ""} /><span>${escapeHtml(ch)}</span>`;
+        row.querySelector("input").addEventListener("change", () => {
+          toggleChapterSelection(ch);
+        });
+        menu.appendChild(row);
+      });
+
+      container.appendChild(btn);
+      container.appendChild(menu);
+      if (wasOpen) container.classList.add("open");
+    }
+
+    function populateFilters() {
+      const chapters = [...new Set(allPlotItems.map(i => i.chapter))];
+      renderChapterMultiDropdown(document.getElementById("chapterFilter"), chapters, "All Days / Chapters");
+      renderChapterMultiDropdown(document.getElementById("nlChapterFilter"), chapters, "All Days / Chapters");
+
+      const plotMap = new Map();
+      allPlotItems.forEach(item => {
+        const pName = item.plotLine || "Untitled Plot Line";
+        if (!plotMap.has(pName)) {
+          plotMap.set(pName, item.color.css);
+        }
+      });
+
+      const legendBar = document.getElementById("plotLegendBar");
+      buildPlotLineChips(legendBar, plotMap);
+      const barLabel = document.createElement("span");
+      barLabel.className = "map-plot-filter-label";
+      barLabel.style.fontWeight = "700";
+      barLabel.style.color = "var(--accent-sonar)";
+      barLabel.textContent = "Plot Lines:";
+      legendBar.insertBefore(barLabel, legendBar.firstChild);
+      const hint = document.createElement("span");
+      hint.className = "legend-hint";
+      hint.textContent = selectedPlotLines.size === 0 ? "Multi-select: All" : `Selected: ${selectedPlotLines.size}`;
+      legendBar.appendChild(hint);
+    }
+
+    function buildChapterChips(targetContainer, chapters) {
+      if (!targetContainer) return;
+      targetContainer.innerHTML = "";
+
+      const allChip = document.createElement("div");
+      allChip.className = "chapter-chip" + (selectedChapters.size === 0 ? " active" : "");
+      allChip.textContent = "All Chapters";
+      allChip.title = "Show all chapters";
+      allChip.onclick = () => clearChapterSelection();
+      targetContainer.appendChild(allChip);
+
+      chapters.forEach(ch => {
+        const isSelected = selectedChapters.has(ch);
+        const chip = document.createElement("div");
+        chip.className = "chapter-chip" + (isSelected ? " active" : "");
+        chip.title = isSelected ? `Click to remove "${ch}" from multi-select` : `Click to add "${ch}" to multi-select`;
+        chip.textContent = `${isSelected ? "✓ " : ""}${ch}`;
+        chip.onclick = () => toggleChapterSelection(ch);
+        targetContainer.appendChild(chip);
+      });
+    }
+
+    function renderTimelineAndMap(shouldFitBounds = false) {
+      const searchQuery = document.getElementById("searchInput").value.trim().toLowerCase();
+
+      // Left timeline list always keeps all days/chapters visible so multiple days can be checked/unchecked
+      const timelineFiltered = allPlotItems.filter(item => {
+        const matchesPlot = matchesPlotLineFilter(item.plotLine);
+        const matchesSearch = !searchQuery ||
+          item.plotLine.toLowerCase().includes(searchQuery) ||
+          item.location.toLowerCase().includes(searchQuery) ||
+          item.chapter.toLowerCase().includes(searchQuery);
+        return matchesPlot && matchesSearch;
+      });
+
+      // Map items filter by selected chapters/days in addition to plot lines and search
+      const mapFiltered = timelineFiltered.filter(item => matchesChapterFilter(item.chapter));
+
+      const container = document.getElementById("timelineContainer");
+      container.innerHTML = "";
+
+      const grouped = new Map();
+      timelineFiltered.forEach(item => {
+        if (!grouped.has(item.chapter)) grouped.set(item.chapter, []);
+        grouped.get(item.chapter).push(item);
+      });
+
+      grouped.forEach((items, chapterName) => {
+        const section = document.createElement("div");
+        section.className = "chapter-group";
+
+        const header = document.createElement("div");
+        header.className = "chapter-header";
+        const isChapterChecked = selectedChapters.has(chapterName);
+        header.innerHTML = `
+          <label class="chapter-header-left" title="Toggle chapter selection">
+            <input type="checkbox" class="chapter-header-checkbox" ${isChapterChecked ? "checked" : ""} />
+            <span class="chapter-title">${escapeHtml(chapterName)}</span>
+          </label>
+          <span class="chapter-count">${items.length} entr${items.length === 1 ? "y" : "ies"}</span>
+        `;
+        const headerCheckbox = header.querySelector(".chapter-header-checkbox");
+        headerCheckbox.addEventListener("click", (e) => e.stopPropagation());
+        headerCheckbox.addEventListener("change", () => {
+          toggleChapterSelection(chapterName);
+        });
+        section.appendChild(header);
+
+        const track = document.createElement("div");
+        track.className = "timeline-track";
+
+        items.forEach(item => {
+          const entry = document.createElement("div");
+          entry.className = "timeline-item" + (item.id === activeItemId ? " active" : "");
+          entry.id = `card-${item.id}`;
+          entry.style.setProperty("--node-color", item.color.css);
+          entry.style.setProperty("--node-glow", item.color.glow);
+
+          entry.innerHTML = `
+            <div class="timeline-dot"></div>
+            <div class="plot-card ${item.id === activeItemId ? "active" : ""}">
+              <div class="plot-title">
+                <span>Day ${item.dayNumber} • ${escapeHtml(item.plotLine || "Untitled Plot Line")}</span>
+                <span class="plot-color-tag">RGB ${escapeHtml(item.color.raw)}</span>
+              </div>
+              ${item.location ? `<div class="plot-location">📍 ${escapeHtml(item.location)}</div>` : ""}
+              ${item.rawCoords
+                ? `<div class="plot-coords">${item.coords ? "⌖" : "⚠ Invalid format:"} ${escapeHtml(item.rawCoords)}</div>`
+                : `<div class="plot-coords missing">No coordinates entered</div>`
+              }
+            </div>
+          `;
+          entry.addEventListener("click", () => selectPlotItem(item.id, true));
+          track.appendChild(entry);
+        });
+
+        section.appendChild(track);
+        container.appendChild(section);
+      });
+
+      markersLayer.clearLayers();
+      mapLinesLayer.clearLayers();
+      markersById = {};
+
+      const coordUsageCount = {};
+      const chronoLatLngs = [];
+      const pointsByPlotLine = new Map();
+
+      mapFiltered.forEach(item => {
+        if (!item.coords) return;
+
+        const key = `${item.coords.lat.toFixed(4)},${item.coords.lng.toFixed(4)}`;
+        const count = coordUsageCount[key] || 0;
+        coordUsageCount[key] = count + 1;
+
+        const angle = count * 2.1;
+        const radius = count === 0 ? 0 : 0.025 * Math.sqrt(count);
+        const displayLat = item.coords.lat + radius * Math.cos(angle);
+        const displayLng = item.coords.lng + radius * Math.sin(angle);
+        const latLng = [displayLat, displayLng];
+
+        chronoLatLngs.push(latLng);
+
+        const plotKey = item.plotLine || "Untitled Plot Line";
+        if (!pointsByPlotLine.has(plotKey)) {
+          pointsByPlotLine.set(plotKey, { color: item.color.css, coords: [] });
+        }
+        pointsByPlotLine.get(plotKey).coords.push(latLng);
+
+        const isActive = item.id === activeItemId;
+        const icon = L.divIcon({
+          className: "",
+          html: `<div class="tactical-marker ${isActive ? "active" : ""}" style="width:28px;height:28px;--marker-color:${item.color.css};--marker-glow:${item.color.glow};">${item.dayNumber}</div>`,
+          iconSize: [28, 28],
+          iconAnchor: [14, 14]
+        });
+
+        const marker = L.marker(latLng, { icon });
+        marker.bindPopup(`
+          <div class="popup-chapter">${escapeHtml(item.chapter)} • Day ${item.dayNumber}</div>
+          <div class="popup-title">
+            <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${item.color.css};"></span>
+            ${escapeHtml(plotKey)} (Day ${item.dayNumber})
+          </div>
+          <div class="popup-loc">${escapeHtml(item.location)}</div>
+          <div class="popup-coords">${escapeHtml(item.rawCoords)}</div>
+        `);
+
+        marker.on("click", () => selectPlotItem(item.id, false));
+        marker.addTo(markersLayer);
+        markersById[item.id] = marker;
+      });
+
+      if (document.getElementById("togglePlotLines").checked) {
+        pointsByPlotLine.forEach((group, plotName) => {
+          if (group.coords.length > 1) {
+            const line = L.polyline(group.coords, {
+              color: group.color,
+              weight: 3.5,
+              opacity: 0.9
+            });
+            line.bindTooltip(`Plot Line: ${plotName}`, { sticky: true });
+            line.addTo(mapLinesLayer);
+          }
+        });
+      }
+
+      if (document.getElementById("toggleChronoLine").checked && chronoLatLngs.length > 1) {
+        L.polyline(chronoLatLngs, {
+          color: "#849bb3",
+          weight: 1.5,
+          opacity: 0.55,
+          dashArray: "5, 7"
+        }).addTo(mapLinesLayer);
+      }
+
+      if (shouldFitBounds && chronoLatLngs.length > 0) {
+        fitMapToMarkers();
+      }
+    }
+
+    function selectPlotItem(itemId, panMap = true) {
+      if (activeItemId === itemId) {
+        activeItemId = null;
+        map.closePopup();
+        renderTimelineAndMap(false);
+        if (document.getElementById("numberLineView").classList.contains("active")) {
+          renderNumberLine();
+        }
+        return;
+      }
+
+      activeItemId = itemId;
+
+      document.querySelectorAll(".timeline-item, .plot-card").forEach(el => el.classList.remove("active"));
+      const activeNode = document.getElementById(`card-${itemId}`);
+      if (activeNode) {
+        activeNode.classList.add("active");
+        const card = activeNode.querySelector(".plot-card");
+        if (card) card.classList.add("active");
+        activeNode.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+
+      renderTimelineAndMap(false);
+      if (document.getElementById("numberLineView").classList.contains("active")) {
+        renderNumberLine();
+      }
+      const marker = markersById[itemId];
+      if (marker) {
+        if (panMap) {
+          map.flyTo(marker.getLatLng(), Math.max(map.getZoom(), 5), { duration: 0.8 });
+        }
+        marker.openPopup();
+      }
+    }
+
+    function fitMapToMarkers() {
+      const markers = Object.values(markersById);
+      if (markers.length === 0) return;
+      const group = L.featureGroup(markers);
+      map.fitBounds(group.getBounds().pad(0.25), { maxZoom: 6 });
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function escapeAttr(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/"/g, "&quot;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    const DAY_PALETTE = ["#00e5a0", "#4da6ff", "#ffb84d", "#ff6b8b", "#b388ff", "#26e6d9"];
+
+    function renderNumberLine() {
+      const searchQuery = document.getElementById("nlSearchInput").value.trim().toLowerCase();
+      const allChapters = [...new Set(allPlotItems.map(i => i.chapter))];
+      renderChapterMultiDropdown(document.getElementById("nlChapterFilter"), allChapters, "All Days / Chapters");
+
+      const dayColorMap = new Map();
+      allChapters.forEach((ch, i) => {
+        dayColorMap.set(ch, DAY_PALETTE[i % DAY_PALETTE.length]);
+      });
+
+      const plotOrder = [];
+      const plotMetaMap = new Map();
+      allPlotItems.forEach(item => {
+        const pName = item.plotLine || "Untitled Plot Line";
+        if (!plotMetaMap.has(pName)) {
+          plotOrder.push(pName);
+          plotMetaMap.set(pName, { color: item.color.css, rawRgb: item.color.raw });
+        }
+      });
+
+      const legendEl = document.getElementById("nlLegendBar");
+      buildPlotLineChips(legendEl, new Map([...plotMetaMap.entries()].map(([k, v]) => [k, v.color])));
+      const nlBarLabel = document.createElement("span");
+      nlBarLabel.className = "map-plot-filter-label";
+      nlBarLabel.style.fontWeight = "700";
+      nlBarLabel.style.color = "var(--accent-sonar)";
+      nlBarLabel.textContent = "Plot Lines:";
+      legendEl.insertBefore(nlBarLabel, legendEl.firstChild);
+
+      const filtered = allPlotItems.filter(item => {
+        const matchesChapter = matchesChapterFilter(item.chapter);
+        const matchesPlot = matchesPlotLineFilter(item.plotLine);
+        const matchesSearch = !searchQuery ||
+          item.plotLine.toLowerCase().includes(searchQuery) ||
+          item.location.toLowerCase().includes(searchQuery) ||
+          item.chapter.toLowerCase().includes(searchQuery);
+        return matchesChapter && matchesPlot && matchesSearch;
+      });
+
+      const boardEl = document.getElementById("nlBoard");
+      boardEl.innerHTML = "";
+
+      if (filtered.length === 0) {
+        boardEl.innerHTML = `<div class="nl-empty">No timeline entries match the current filter.</div>`;
+        return;
+      }
+
+      // Group filtered items by Day / Chapter so each Day has ONE column, with cards stacked inside that Day column
+      const dayGroupsMap = new Map();
+      filtered.forEach(item => {
+        if (!dayGroupsMap.has(item.chapter)) {
+          dayGroupsMap.set(item.chapter, []);
+        }
+        dayGroupsMap.get(item.chapter).push(item);
+      });
+      const dayColumns = [...dayGroupsMap.entries()].map(([dayName, items], idx) => ({
+        dayName,
+        dayIndex: items[0]?.dayNumber ?? (idx + 1),
+        dayColor: dayColorMap.get(dayName) || "#00e5a0",
+        items
+      }));
+
+      const activeLanes = plotOrder.filter(pName =>
+        matchesPlotLineFilter(pName) &&
+        filtered.some(item => (item.plotLine || "Untitled Plot Line") === pName)
+      );
+
+      // 1. Highlighted Day Header Row (single column per Day)
+      const daysRow = document.createElement("div");
+      daysRow.className = "nl-days-header-row";
+      dayColumns.forEach(dc => {
+        const colDiv = document.createElement("div");
+        colDiv.className = "nl-day-step-col";
+        colDiv.style.setProperty("--day-color", dc.dayColor);
+        const isDaySelected = selectedChapters.has(dc.dayName);
+        colDiv.innerHTML = `
+          <div class="nl-day-pill day-start" style="border-color:${dc.dayColor};color:#fff;cursor:pointer;${isDaySelected ? "box-shadow:0 0 18px " + dc.dayColor + ";" : ""}" title="${isDaySelected ? "Click to unselect " + escapeAttr(dc.dayName) : "Click to filter to " + escapeAttr(dc.dayName)}">
+            ${isDaySelected ? "✓" : "★"} ${escapeHtml(dc.dayName)}
+          </div>
+          <div class="nl-day-subtick">Day ${dc.dayIndex} • ${dc.items.length} event${dc.items.length === 1 ? "" : "s"}</div>
+        `;
+        colDiv.querySelector(".nl-day-pill").addEventListener("click", () => {
+          toggleChapterSelection(dc.dayName);
+        });
+        daysRow.appendChild(colDiv);
+      });
+      boardEl.appendChild(daysRow);
+
+      // 2. Continuous Horizontal Number Line Ruler Row connecting the Days
+      const rulerRow = document.createElement("div");
+      rulerRow.className = "nl-ruler-row";
+      rulerRow.innerHTML = `<div class="nl-ruler-label">Number Line</div>`;
+      dayColumns.forEach(dc => {
+        const rSlot = document.createElement("div");
+        rSlot.className = "nl-ruler-slot";
+        rSlot.innerHTML = `
+          <div class="nl-ruler-bar"></div>
+          <div class="nl-ruler-ticks">
+            <span class="nl-day-tick"></span>
+            <span class="nl-day-tick"></span>
+            <span class="nl-ruler-tick major"></span>
+            <span class="nl-day-tick"></span>
+            <span class="nl-day-tick"></span>
+          </div>
+          <span class="nl-ruler-marker" style="border-color:${dc.dayColor};color:${dc.dayColor};">Day ${dc.dayIndex}</span>
+        `;
+        rulerRow.appendChild(rSlot);
+      });
+      boardEl.appendChild(rulerRow);
+
+      // 3. Dedicated Horizontal Lane per Plot Line (same vertical spot per plot line, connecting line across days, stacked cards within a day)
+      activeLanes.forEach(laneName => {
+        const meta = plotMetaMap.get(laneName);
+        const laneEl = document.createElement("div");
+        laneEl.className = "nl-plot-lane";
+        laneEl.style.setProperty("--lane-color", meta.color);
+
+        const headerEl = document.createElement("div");
+        headerEl.className = "nl-lane-header";
+        headerEl.style.setProperty("--lane-color", meta.color);
+        headerEl.style.cursor = "pointer";
+        const isLaneSelected = selectedPlotLines.has(laneName);
+        headerEl.title = isLaneSelected ? `Click to unselect "${laneName}"` : `Click to filter to "${laneName}"`;
+        headerEl.innerHTML = `
+          <div class="nl-lane-title">${isLaneSelected ? "✓ " : ""}${escapeHtml(laneName)}</div>
+          <div class="nl-lane-rgb">RGB ${escapeHtml(meta.rawRgb)}</div>
+        `;
+        headerEl.addEventListener("click", () => {
+          togglePlotLineSelection(laneName);
+        });
+        laneEl.appendChild(headerEl);
+
+        const cellsEl = document.createElement("div");
+        cellsEl.className = "nl-lane-cells";
+        cellsEl.innerHTML = `<div class="nl-lane-guide" style="background:${meta.color};"></div>`;
+
+        dayColumns.forEach(dc => {
+          const cell = document.createElement("div");
+          cell.className = "nl-lane-cell";
+          const matchingItems = dc.items.filter(it => (it.plotLine || "Untitled Plot Line") === laneName);
+
+          if (matchingItems.length === 0) {
+            cell.innerHTML = `<div class="nl-empty-slot" title="${escapeAttr(laneName)} (${escapeAttr(dc.dayName)})"></div>`;
+          } else {
+            matchingItems.forEach(item => {
+              const isActive = item.id === activeItemId;
+              const card = document.createElement("div");
+              card.className = "nl-card" + (isActive ? " active" : "");
+              card.style.setProperty("--node-color", item.color.css);
+              card.innerHTML = `
+                <div class="nl-card-header" style="color:${item.color.css};">
+                  <span>${escapeHtml(item.chapter)}</span>
+                  <span>Day ${item.dayNumber}</span>
+                </div>
+                <div class="nl-card-body">
+                  ${item.location ? `<div class="nl-card-loc">📍 ${escapeHtml(item.location)}</div>` : ""}
+                  ${item.rawCoords ? `<div class="nl-card-coord">⌖ ${escapeHtml(item.rawCoords)}</div>` : ""}
+                </div>
+              `;
+              card.addEventListener("click", () => {
+                activeItemId = (activeItemId === item.id) ? null : item.id;
+                if (!activeItemId) {
+                  map.closePopup();
+                }
+                renderNumberLine();
+                renderTimelineAndMap(false);
+              });
+              cell.appendChild(card);
+            });
+          }
+
+          cellsEl.appendChild(cell);
+        });
+
+        laneEl.appendChild(cellsEl);
+        boardEl.appendChild(laneEl);
+      });
+    }
+
+    function initApp() {
+      const saved = localStorage.getItem(STORAGE_ROWS_KEY);
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            tableRows = parsed;
+          }
+        } catch (_) {}
+      }
+      if (tableRows.length === 0) {
+        tableRows = DEFAULT_ROWS.map(r => ({ ...r }));
+      }
+
+      const savedKey = localStorage.getItem(STORAGE_CARTO_KEY);
+      const keyInput = document.getElementById("cartoApiKeyInput");
+      if (keyInput) {
+        keyInput.value = savedKey || DEFAULT_CARTO_KEY;
+      }
+
+      applyTileProvider(document.getElementById("tileSourceSelect").value);
+      renderEditableTable();
+      processRows(tableRows);
+      renderNumberLine();
+      updateStatus(`${allPlotItems.length} nodes active`);
+      setTimeout(() => {
+        map.invalidateSize();
+        fitMapToMarkers();
+      }, 150);
+    }
+
+    // Event Listeners
+    document.getElementById("tabSplitBtn").addEventListener("click", () => setMode("split"));
+    document.getElementById("tabTimelineBtn").addEventListener("click", () => setMode("timeline"));
+    document.getElementById("tabTableBtn").addEventListener("click", () => setMode("table"));
+
+    document.getElementById("tileSourceSelect").addEventListener("change", (e) => {
+      applyTileProvider(e.target.value);
+    });
+
+    document.getElementById("cartoApiKeyInput").addEventListener("input", (e) => {
+      localStorage.setItem(STORAGE_CARTO_KEY, e.target.value.trim());
+      applyTileProvider(document.getElementById("tileSourceSelect").value);
+    });
+
+    window.addEventListener("resize", () => {
+      map.invalidateSize();
+    });
+
+    function compareChapterValues(aVal, bVal, aIdx, bIdx) {
+      const aTrim = (aVal || "").trim();
+      const bTrim = (bVal || "").trim();
+      if (!aTrim && !bTrim) return 0;
+      if (!aTrim) return 1;
+      if (!bTrim) return -1;
+
+      const aHasDay = /\bday\s*(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\b/i.test(aTrim);
+      const bHasDay = /\bday\s*(\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\b/i.test(bTrim);
+      if (aHasDay && bHasDay) {
+        const dA = parseDayNumber(aTrim, aIdx + 1);
+        const dB = parseDayNumber(bTrim, bIdx + 1);
+        if (dA !== dB) return dA - dB;
+      }
+      return aTrim.localeCompare(bTrim, undefined, { numeric: true, sensitivity: "base" });
+    }
+
+    function comparePlotValues(aVal, bVal) {
+      const aTrim = (aVal || "").trim();
+      const bTrim = (bVal || "").trim();
+      if (!aTrim && !bTrim) return 0;
+      if (!aTrim) return 1;
+      if (!bTrim) return -1;
+      return aTrim.localeCompare(bTrim, undefined, { numeric: true, sensitivity: "base" });
+    }
+
+    function sortEditableTableRows() {
+      const mode = document.getElementById("tableSortMode").value;
+      const dirBtn = document.getElementById("tableSortDirBtn");
+      const dirFactor = dirBtn.getAttribute("data-dir") === "desc" ? -1 : 1;
+
+      const indexed = tableRows.map((row, origIdx) => ({ row, origIdx }));
+      indexed.sort((a, b) => {
+        let cmp = 0;
+        const chCmp = compareChapterValues(a.row.Chapter, b.row.Chapter, a.origIdx, b.origIdx);
+        const plCmp = comparePlotValues(a.row["Plot Line"], b.row["Plot Line"]);
+
+        if (mode === "chapter_plot") {
+          cmp = chCmp !== 0 ? chCmp : plCmp;
+        } else if (mode === "plot_chapter") {
+          cmp = plCmp !== 0 ? plCmp : chCmp;
+        } else if (mode === "chapter") {
+          cmp = chCmp;
+        } else if (mode === "plot") {
+          cmp = plCmp;
+        }
+
+        if (cmp !== 0) return cmp * dirFactor;
+        return a.origIdx - b.origIdx;
+      });
+
+      tableRows = indexed.map(item => item.row);
+      localStorage.setItem(STORAGE_ROWS_KEY, JSON.stringify(tableRows));
+      renderEditableTable();
+      processRows(tableRows);
+      updateStatus(`${allPlotItems.length} nodes active`);
+
+      const modeLabels = {
+        chapter_plot: "Chapter → Plot Line",
+        plot_chapter: "Plot Line → Chapter",
+        chapter: "Chapter",
+        plot: "Plot Line"
+      };
+      const dirLabel = dirFactor === 1 ? "Ascending" : "Descending";
+      setTableFeedback(`Sorted ${tableRows.length} rows by ${modeLabels[mode] || mode} (${dirLabel}). All data preserved.`, true);
+    }
+
+    document.getElementById("tableSortDirBtn").addEventListener("click", (e) => {
+      const btn = e.currentTarget;
+      const nextDir = btn.getAttribute("data-dir") === "asc" ? "desc" : "asc";
+      btn.setAttribute("data-dir", nextDir);
+      btn.textContent = nextDir === "asc" ? "▲ Asc" : "▼ Desc";
+    });
+
+    document.getElementById("sortTableBtn").addEventListener("click", sortEditableTableRows);
+
+    document.getElementById("applyTableBtn").addEventListener("click", () => applyTableToVisuals(true));
+
+    document.getElementById("createNextDayBtn").addEventListener("click", createNextDayRows);
+
+    document.getElementById("addRowBtn").addEventListener("click", () => {
+      const last = tableRows[tableRows.length - 1] || {};
+      tableRows.push({
+        Chapter: last.Chapter || "",
+        "Plot Line": "",
+        Location: "",
+        cordinates: "",
+        "color RGB": last["color RGB"] || "0, 229, 160"
+      });
+      localStorage.setItem(STORAGE_ROWS_KEY, JSON.stringify(tableRows));
+      renderEditableTable();
+      setTableFeedback("Added a new row to the table.", false);
+    });
+
+    document.getElementById("resetRowsBtn").addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_ROWS_KEY);
+      tableRows = DEFAULT_ROWS.map(r => ({ ...r }));
+      renderEditableTable();
+      processRows(tableRows);
+      updateStatus(`${allPlotItems.length} nodes active`);
+      setTableFeedback("Reset table rows to starter rows.", true);
+    });
+
+    document.addEventListener("click", () => {
+      document.querySelectorAll(".multi-dd.open").forEach(dd => dd.classList.remove("open"));
+    });
+    document.getElementById("fitBoundsBtn").addEventListener("click", fitMapToMarkers);
+    document.getElementById("searchInput").addEventListener("input", (e) => {
+      document.getElementById("nlSearchInput").value = e.target.value;
+      renderTimelineAndMap(false);
+    });
+    document.getElementById("togglePlotLines").addEventListener("change", () => renderTimelineAndMap(false));
+    document.getElementById("toggleChronoLine").addEventListener("change", () => renderTimelineAndMap(false));
+
+    document.getElementById("nlSearchInput").addEventListener("input", (e) => {
+      document.getElementById("searchInput").value = e.target.value;
+      renderNumberLine();
+    });
+
+    // Scroll-spy: syncs map focus as you scroll through chapters
+    let scrollTimeout = null;
+    document.getElementById("timelineContainer").addEventListener("scroll", () => {
+      clearTimeout(scrollTimeout);
+      scrollTimeout = setTimeout(() => {
+        const container = document.getElementById("timelineContainer");
+        const containerTop = container.getBoundingClientRect().top;
+        const items = [...container.querySelectorAll(".timeline-item")];
+        const topItem = items.find(item => item.getBoundingClientRect().bottom > containerTop + 45);
+        if (topItem) {
+          const id = topItem.id.replace("card-", "");
+          if (id && id !== activeItemId && markersById[id]) {
+            activeItemId = id;
+            renderTimelineAndMap(false);
+            const marker = markersById[id];
+            if (marker) {
+              map.panTo(marker.getLatLng());
+              marker.openPopup();
+            }
+          }
+        }
+      }, 250);
+    });
+
+    initApp();
+  </script>
+</body>
+</html>
